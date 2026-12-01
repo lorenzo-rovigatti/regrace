@@ -3244,6 +3244,112 @@ void SetSpinChoice(SpinStructure *spinp, double value)
 /* ------------------------------------------------------------------ */
 /* scales */
 
+/*
+ * A slider that pages like a Motif scale: a click with the left button
+ * beside the knob moves the value by `page' towards the pointer, and
+ * keeps moving while the button is held, until the knob reaches the
+ * pointer. Dragging the knob and the other buttons work as in FLTK.
+ */
+class GraceScale : public Fl_Value_Slider {
+    int page_;
+    int paging_;        /* direction (-1/+1) while paging, else 0 */
+
+    /* the slider part, as in Fl_Value_Slider::handle() */
+    void slider_area(int &X, int &Y, int &W, int &H) {
+        X = x() + value_width() + Fl::box_dx(box());
+        Y = y() + Fl::box_dy(box());
+        W = w() - value_width() - Fl::box_dw(box());
+        H = h() - Fl::box_dh(box());
+    }
+
+    /* the pointer with respect to the knob: -1 before, 0 on it, +1 after */
+    int pointer_side(void) {
+        int X, Y, W, H, S, T, xx, mx;
+        double val;
+
+        slider_area(X, Y, W, H);
+        if (maximum() == minimum()) {
+            val = 0.5;
+        } else {
+            val = (value() - minimum())/(maximum() - minimum());
+            val = (val < 0.0) ? 0.0:((val > 1.0) ? 1.0:val);
+        }
+        /* the knob, as in Fl_Slider::handle() for FL_HOR_NICE_SLIDER */
+        S = int(slider_size()*W + .5);
+        T = H/2 + 1 + 4;
+        if (S < T) {
+            S = T;
+        }
+        xx = int(val*(W - S) + .5);
+        mx = Fl::event_x() - X;
+        if (mx < xx) {
+            return -1;
+        } else if (mx > xx + S) {
+            return 1;
+        } else {
+            return 0;
+        }
+    }
+
+    void step(void) {
+        int dir = (maximum() >= minimum()) ? paging_:-paging_;
+        handle_drag(clamp(round(value() + dir*page_)));
+    }
+
+    static void repeat_cb(void *data) {
+        GraceScale *s = (GraceScale *) data;
+        if (s->paging_ != 0 && s->pointer_side() == s->paging_) {
+            s->step();
+            Fl::repeat_timeout(0.05, repeat_cb, data);
+        }
+    }
+
+public:
+    GraceScale(int X, int Y, int W, int H, int page)
+        : Fl_Value_Slider(X, Y, W, H), page_(page), paging_(0) {}
+
+    ~GraceScale() {
+        Fl::remove_timeout(repeat_cb, this);
+    }
+
+    int handle(int event) {
+        int X, Y, W, H, side;
+
+        switch (event) {
+        case FL_PUSH:
+            slider_area(X, Y, W, H);
+            if (Fl::event_button() == FL_LEFT_MOUSE && page_ > 0 &&
+                Fl::event_inside(X, Y, W, H) &&
+                (side = pointer_side()) != 0) {
+                if (Fl::visible_focus()) {
+                    Fl::focus(this);
+                    redraw();
+                }
+                paging_ = side;
+                handle_push();
+                step();
+                Fl::add_timeout(0.25, repeat_cb, this);
+                return 1;
+            }
+            break;
+        case FL_DRAG:
+            if (paging_) {
+                return 1;
+            }
+            break;
+        case FL_RELEASE:
+            if (paging_) {
+                paging_ = 0;
+                Fl::remove_timeout(repeat_cb, this);
+                handle_release();
+                return 1;
+            }
+            break;
+        }
+        return Fl_Value_Slider::handle(event);
+    }
+};
+
 static void scale_cb(Fl_Widget *w, void *data)
 {
     GW *g = (GW *) data;
@@ -3259,7 +3365,7 @@ Widget CreateScale(Widget parent, char *s, int min, int max, int delta)
     GW *g;
 
     begin_in(parent);
-    sl = new Fl_Value_Slider(0, 0, 10, 10);
+    sl = new GraceScale(0, 0, 10, 10, delta);
     end_in();
     sl->type(FL_HOR_NICE_SLIDER);
     sl->bounds(min, max);
