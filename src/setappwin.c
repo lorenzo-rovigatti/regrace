@@ -5,6 +5,7 @@
  * 
  * Copyright (c) 1991-1995 Paul J Turner, Portland, OR
  * Copyright (c) 1996-2003 Grace Development Team
+ * Modified in 2026 for regrace; see README.md.
  * 
  * Maintained by Evgeny Stambulchik
  * 
@@ -41,6 +42,7 @@
 
 #include "graphs.h"
 #include "utils.h"
+#include "symbols.h"
 #include "motifinc.h"
 #include "protos.h"
 
@@ -64,7 +66,7 @@ static Widget setapp_dialog = NULL;
 static Widget duplegs_item;
 
 static OptionStructure *type_item;
-static Widget *toggle_symbols_item;
+static OptionStructure *toggle_symbols_item;
 static Widget symsize_item;
 static SpinStructure *symskip_item;
 static OptionStructure *symcolor_item;
@@ -128,6 +130,32 @@ static void csync_cb(int value, void *data);
 /*
  * create the symbols popup
  */
+/* the entries of the symbol type choice: the shape of each number */
+static void symbol_option_items(OptionItem *items)
+{
+    int i;
+
+    for (i = 0; i < MAXSYM; i++) {
+        items[i].value = i;
+        items[i].label = shape_name(symbol_shape(i));
+    }
+}
+
+/* the shapes of the symbols changed */
+void update_setapp_symbol_names(void)
+{
+    OptionItem items[MAXSYM];
+    int sym;
+
+    if (setapp_dialog == NULL) {
+        return;
+    }
+    sym = GetOptionChoice(toggle_symbols_item);
+    symbol_option_items(items);
+    UpdateOptionChoice(toggle_symbols_item, MAXSYM, items);
+    SetOptionChoice(toggle_symbols_item, sym);
+}
+
 void define_symbols_popup(void *data)
 {
     int setno;
@@ -143,6 +171,7 @@ void define_symbols_popup(void *data)
         Widget setapp_tab, setapp_main, setapp_symbols, 
                setapp_line, setapp_errbar, setapp_avalue, fr, rc, rc1, rc2;
         Widget menubar, menupane;
+        OptionItem items[MAXSYM];
 
         setapp_dialog = CreateDialogForm(app_shell, "Set Appearance");
 
@@ -202,22 +231,9 @@ void define_symbols_popup(void *data)
 
         fr = CreateFrame(rc2, "Symbol properties");
         rc = CreateVContainer(fr);
-        toggle_symbols_item = CreatePanelChoice(rc,
-                                                 "Type:",
-                                                 13,
-                                                 "None",            /* 0 */
-                                                 "Circle",          /* 1 */
-                                                 "Square",          /* 2 */
-                                                 "Diamond",         /* 3 */
-                                                 "Triangle up",     /* 4 */
-                                                 "Triangle left",   /* 5 */
-                                                 "Triangle down",   /* 6 */
-                                                 "Triangle right",  /* 7 */
-                                                 "Plus",            /* 8 */
-                                                 "X",               /* 9 */
-                                                 "Star",            /* 10 */
-                                                 "Char",            /* 11 */
-                                                 NULL);
+        /* the labels follow the shapes chosen in Plot/Symbol shapes */
+        symbol_option_items(items);
+        toggle_symbols_item = CreateOptionChoice(rc, "Type:", 0, MAXSYM, items);
         symsize_item = CreateCharSizeChoice(rc, "Size");
         symcolor_item = CreateColorChoice(rc, "Color:");
         AddOptionChoiceCB(symcolor_item, csync_cb, (void *) CSYNC_SYM);
@@ -435,7 +451,7 @@ static int setapp_aac_cb(void *data)
 
     type = GetOptionChoice(type_item);
     symsize = GetCharSizeChoice(symsize_item);
-    sym = GetChoice(toggle_symbols_item);
+    sym = GetOptionChoice(toggle_symbols_item);
     color = GetOptionChoice(toggle_color_item);
     pattern = GetOptionChoice(toggle_pattern_item);
     wid = GetSpinChoice(toggle_width_item);
@@ -561,7 +577,7 @@ static void UpdateSymbols(int gno, int value)
         SetSpinChoice(symskip_item, p.symskip);
         sprintf(val, "%d", p.symchar);
         xv_setstr(symchar_item, val);
-        SetChoice(toggle_symbols_item, p.sym);
+        SetOptionChoice(toggle_symbols_item, p.sym);
         
         SetOptionChoice(symcolor_item, p.sympen.color);
         SetOptionChoice(sympattern_item, p.sympen.pattern);

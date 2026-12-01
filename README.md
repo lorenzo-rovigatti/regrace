@@ -19,11 +19,15 @@ packages are usually missing) and natively on macOS. The port is meant
 to be faithful: same menus, tool bar, dialogs, canvas interaction,
 project files and command language. On top of it regrace adds undo and
 redo, a colour editor with colour-blind-safe palettes, colouring of
-symbols by value with a colour bar, a scalable and themeable GUI, and
-fixes for modern compilers.
+symbols by value with a colour bar, new symbol shapes (pentagons,
+hexagons, stars, ...), a scalable and themeable GUI, and fixes for
+modern compilers.
 
 Project files are unchanged: anything made with regrace opens in Grace
-5.1 and vice versa.
+5.1 and vice versa. (The only thing that can make a project look
+different elsewhere is a personal choice of
+[symbol shapes](#symbol-shapes): the file is the same, but the shapes
+are drawn as each user chose.)
 
 The executables and the installed layout keep their Grace names
 (`xmgrace`, `gracebat`, `grace`, `$GRACE_HOME`, ...), so existing
@@ -32,6 +36,7 @@ and the About box identify the program as `Grace-5.1.25 (regrace)`.
 
 Contents:
 [What is new](#what-is-new-compared-with-grace-5125) ·
+[Symbol shapes](#symbol-shapes) ·
 [Building](#building) ·
 [Running](#running) ·
 [Tests](#tests) ·
@@ -129,6 +134,62 @@ the colour bar is a graph with boxes, so these projects open in any
 Grace 5.1. The colour table holds at most 256 colours; if a map does
 not fit, use fewer colours. Both dialogs can be undone.
 
+### Symbol shapes
+
+Grace has 10 symbol shapes, numbered 1 to 10 (0 is no symbol, 11 a
+character), and projects store these numbers. regrace keeps the numbers
+and lets you choose the shape drawn for each of them, among the 10
+original ones and 7 new ones:
+
+| shape | name in the file | | shape | name in the file |
+|---|---|---|---|---|
+| Circle | `circle` | | Pentagon | `pentagon` |
+| Square | `square` | | Pentagon down | `pentagon-down` |
+| Diamond | `diamond` | | Hexagon | `hexagon` |
+| Triangle up/left/down/right | `triangle-up`, ... | | Octagon | `octagon` |
+| Plus | `plus` | | 5-point star | `star5` |
+| X | `x` | | Asterisk (6 arms) | `asterisk` |
+| Star (lines) | `star` | | Plus (filled) | `plus-filled` |
+
+The new shapes, except the asterisk, are closed outlines and take the
+symbol's fill colour and pattern like the circle or the square.
+
+**Plot → Symbol shapes...** (both GUIs) shows a menu for each symbol
+number; Apply redraws the plot with the shapes chosen and saves them,
+and "Usual shapes" goes back to the original ones. The symbol menu of
+Plot → Set appearance shows the shape each number is currently drawn
+with. To use a pentagon, for instance, give it to a number you don't
+need (say 9, the X) and choose that number for your sets.
+
+The choice is a preference of the user, not part of the project: files
+keep containing symbol numbers 1-10 only, so they stay valid for any
+Grace 5.1 and the number of symbols does not change. The price is that
+a project is drawn with the user's shapes: a file made with a pentagon
+in place of the X shows an X in Grace 5.1, or in regrace with the usual
+shapes. Send the shapes file along with a project if its look matters.
+
+The shapes are saved in a plain text file read at startup by `xmgrace`,
+`gracebat` and `grace` alike, so batch output matches the screen:
+
+* `$XDG_CONFIG_HOME/grace/symbols.conf`, or
+  `~/.config/grace/symbols.conf` (next to the GUI appearance
+  preferences);
+* `~/Library/Preferences/grace/symbols.conf` on macOS;
+* the file named by the environment variable `GRACE_SYMBOLS`, if set;
+  an empty `GRACE_SYMBOLS` means the usual shapes (and nothing is
+  saved), which is useful for reproducible output in scripts.
+
+It contains one `number = shape` line per symbol; numbers not listed
+keep their usual shape, and lines starting with `#` are comments:
+
+    # regrace symbol shapes: symbol number = shape
+    1 = circle
+    9 = pentagon
+    10 = star5
+
+Mistakes in the file are reported at startup, and the lines concerned
+are ignored.
+
 ### Easier to build, install and move
 
 * **Self-contained build.** FLTK 1.4.5 is bundled (`fltk/`), configured
@@ -171,6 +232,9 @@ not fit, use fewer colours. Both dialogs can be undone.
   zoom (Ctrl+Z in the Motif GUI) is **Ctrl+Alt+Z**.
 * Data → Import → ASCII chooses the data source with an option menu
   instead of a pair of radio buttons (in both GUIs).
+* The symbol types in Plot → Set appearance are named after the shapes
+  they are drawn with (see [Symbol shapes](#symbol-shapes)); with the
+  usual shapes the names are those of Grace.
 * The version string is `Grace-5.1.25 (regrace)`, and appears as such
   in the "Creator" field of exported files.
 
@@ -227,6 +291,9 @@ Grace. For example:
 The command-line options, the project and parameter files, the command
 language and the resource files are those of Grace 5.1, documented in
 the User's Guide (Help → User's Guide, or `doc/UsersGuide.html`).
+In addition, all three programs read the user's
+[symbol shapes](#symbol-shapes) (`GRACE_SYMBOLS` selects another file,
+or none).
 
 Documentation shipped with the sources:
 
@@ -248,7 +315,9 @@ From the top of a built tree:
 
 Both fail on a crash, a hang, a non-zero exit status or any error
 message, and leave their output in `tests/out/`. `tests/gui.sh` needs a
-display (Xvfb on a headless machine).
+display (Xvfb on a headless machine). Both ignore the user's symbol
+shapes (`GRACE_SYMBOLS` is set empty); `tests/batch.sh` also draws every
+symbol shape on each device, with the usual and with the new shapes.
 
 GitHub Actions (`.github/workflows/ci.yml`) builds with gcc and clang
 on Linux (x86-64 and arm64, FLTK, Motif and no GUI, with and without
@@ -303,12 +372,15 @@ FLTK-specific files, all in `src/`:
 | `fl_gui.h`, `fl_widgets.h`, `fl_files.h` | | internal headers |
 
 New toolkit-independent files: `undo.c` (undo/redo), `colormaps.c`
-(palettes, colour maps, colour by value) and `colorwin.c` (the two
-colour dialogs).
+(palettes, colour maps, colour by value), `colorwin.c` (the two
+colour dialogs), `symbols.c` (symbol shapes and their file) and
+`symwin.c` (the symbol shapes dialog).
 
 Changes to the rest of the core are limited to the build system, a few
 `#ifdef`s keeping Motif-only declarations out of the FLTK build, the
-hooks needed by undo, and the fixes listed above.
+hooks needed by undo, the symbol shapes (`drawxysym()` in `plotone.c`
+draws the shape chosen for each symbol number, `main.c` reads the
+shapes at startup), and the fixes listed above.
 
 ### Next steps
 
@@ -337,7 +409,7 @@ with its date, is recorded in the git history (`git log`, or
 `git diff 19b0db3` against the pristine tree). Files without a comment
 header that were changed (build files: `configure`,
 `ac-tools/configure.in`, `ac-tools/aclocal.m4`, `ac-tools/*.in`,
-`src/Make.common`, `src/Makefile`, `T1lib/Makefile`, `doc/Makefile`;
+`src/Make.common`, `src/Make.dep`, `src/Makefile`, `T1lib/Makefile`, `doc/Makefile`;
 and the User's Guide, which documents undo) are covered by this notice
 and by the git history. "Grace" is the name of the original program;
 its use here only describes where regrace comes from.
