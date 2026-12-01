@@ -5,6 +5,7 @@
  * 
  * Copyright (c) 1991-1995 Paul J Turner, Portland, OR
  * Copyright (c) 1996-2003 Grace Development Team
+ * Modified in 2026 for regrace; see README.md.
  * 
  * Maintained by Evgeny Stambulchik
  * 
@@ -47,6 +48,7 @@
 #include "draw.h"
 #include "device.h"
 #include "plotone.h"
+#include "symbols.h"
 #include "protos.h"
 
 FILE *prstream;
@@ -1839,16 +1841,47 @@ void drawsetboxplot(plotarr *p)
     }
 }
 
+/* a closed, filled symbol */
+static void drawsympolygon(VPoint *vps, int n, Pen sympen, Pen symfillpen)
+{
+    setpen(symfillpen);
+    DrawPolygon (vps, n);
+    setpen(sympen);
+    DrawPolyline (vps, n, POLYLINE_CLOSED);
+}
+
+/*
+ * vertices of a regular polygon (rin = 0) or of a star (rin = radius of
+ * the inner vertices, 2*n vertices in all) centered at vp, with the
+ * first vertex at angle a0 (degrees)
+ */
+static int symvertices(VPoint vp, VPoint *vps, int n,
+    double r, double rin, double a0)
+{
+    int i, nv = (rin > 0.0) ? 2*n:n;
+    double a, rad;
+
+    for (i = 0; i < nv; i++) {
+        a = (a0 + i*360.0/nv)*M_PI/180.0;
+        rad = (rin > 0.0 && i % 2) ? rin:r;
+        vps[i].x = vp.x + rad*cos(a);
+        vps[i].y = vp.y + rad*sin(a);
+    }
+    return nv;
+}
+
 int drawxysym(VPoint vp, double size, int symtype,
     Pen sympen, Pen symfillpen, char s)
 {
-    double symsize;
-    VPoint vps[4];
+    double symsize, w;
+    VPoint vps[12], vp1, vp2;
     char buf[2];
+    int i, n;
     
     symsize = size*0.01;
     
-    switch (symtype) {
+    /* the shape this symbol number is drawn with (Plot/Symbol shapes) */
+    switch (symbol_shape(symtype)) {
     case SYM_NONE:
         break;
     case SYM_CIRCLE:
@@ -1958,6 +1991,57 @@ int drawxysym(VPoint vp, double size, int symtype,
         buf[1] = '\0';
         setcharsize(size);
         WriteString(vp, 0, JUST_CENTER|JUST_MIDDLE, buf);
+        break;
+    /* the sizes give areas similar to those of the shapes above */
+    case SHAPE_PENTAGON:
+        n = symvertices(vp, vps, 5, 1.05*symsize, 0.0, 90.0);
+        drawsympolygon(vps, n, sympen, symfillpen);
+        break;
+    case SHAPE_PENTAGON_DOWN:
+        n = symvertices(vp, vps, 5, 1.05*symsize, 0.0, -90.0);
+        drawsympolygon(vps, n, sympen, symfillpen);
+        break;
+    case SHAPE_HEXAGON:
+        n = symvertices(vp, vps, 6, symsize, 0.0, 90.0);
+        drawsympolygon(vps, n, sympen, symfillpen);
+        break;
+    case SHAPE_OCTAGON:
+        n = symvertices(vp, vps, 8, 0.95*symsize, 0.0, 22.5);
+        drawsympolygon(vps, n, sympen, symfillpen);
+        break;
+    case SHAPE_STAR5:
+        /* the inner vertices on the lines joining the outer ones */
+        n = symvertices(vp, vps, 5, 1.3*symsize,
+            1.3*symsize*sin(M_PI/10)/sin(3*M_PI/10), 90.0);
+        drawsympolygon(vps, n, sympen, symfillpen);
+        break;
+    case SHAPE_ASTERISK:
+        setpen(sympen);
+        for (i = 0; i < 3; i++) {
+            double a = (90.0 + i*60.0)*M_PI/180.0;
+            vp1.x = vp.x + symsize*cos(a);
+            vp1.y = vp.y + symsize*sin(a);
+            vp2.x = 2*vp.x - vp1.x;
+            vp2.y = 2*vp.y - vp1.y;
+            DrawLine(vp1, vp2);
+        }
+        break;
+    case SHAPE_PLUS_FILLED:
+        /* a plus with arms of width 2*w */
+        w = 0.35*symsize;
+        vps[0].x  = vp.x - w;       vps[0].y  = vp.y + symsize;
+        vps[1].x  = vp.x + w;       vps[1].y  = vp.y + symsize;
+        vps[2].x  = vp.x + w;       vps[2].y  = vp.y + w;
+        vps[3].x  = vp.x + symsize; vps[3].y  = vp.y + w;
+        vps[4].x  = vp.x + symsize; vps[4].y  = vp.y - w;
+        vps[5].x  = vp.x + w;       vps[5].y  = vp.y - w;
+        vps[6].x  = vp.x + w;       vps[6].y  = vp.y - symsize;
+        vps[7].x  = vp.x - w;       vps[7].y  = vp.y - symsize;
+        vps[8].x  = vp.x - w;       vps[8].y  = vp.y - w;
+        vps[9].x  = vp.x - symsize; vps[9].y  = vp.y - w;
+        vps[10].x = vp.x - symsize; vps[10].y = vp.y + w;
+        vps[11].x = vp.x - w;       vps[11].y = vp.y + w;
+        drawsympolygon(vps, 12, sympen, symfillpen);
         break;
     default:
         errmsg("Invalid symbol type");

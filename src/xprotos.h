@@ -169,6 +169,8 @@ void create_fonttool_cb(void *data);
 void create_colors_frame(void *data);
 void update_colors_frame(void);
 void create_colorbyvalue_frame(void *data);
+void create_symbols_frame(void *data);
+void update_setapp_symbol_names(void);
 
 void set_wait_cursor(void);
 void unset_wait_cursor(void);

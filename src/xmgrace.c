@@ -852,6 +852,7 @@ static Widget CreateMainMenuBar(Widget parent)
     CreateMenuSeparator(menupane);
     CreateMenuButton(menupane, "Colors...", 'C', create_colors_frame, NULL);
     CreateMenuButton(menupane, "Color by value...", 'v', create_colorbyvalue_frame, NULL);
+    CreateMenuButton(menupane, "Symbol shapes...", 'h', create_symbols_frame, NULL);
     CreateMenuSeparator(menupane);
     CreateMenuButton(menupane, "Load parameters...", 'L', create_rparams_popup, NULL);
     CreateMenuButton(menupane, "Save parameters...", 'S', create_wparam_frame, NULL);

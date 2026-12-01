@@ -755,6 +755,7 @@ static Fl_Menu_Bar *CreateMainMenuBar(int W)
     m.separator();
     m.button("Colors...", 'C', create_colors_frame, NULL);
     m.button("Color by value...", 'v', create_colorbyvalue_frame, NULL);
+    m.button("Symbol shapes...", 'h', create_symbols_frame, NULL);
     m.separator();
     m.button("Load parameters...", 'L', create_rparams_popup, NULL);
     m.button("Save parameters...", 'S', create_wparam_frame, NULL);

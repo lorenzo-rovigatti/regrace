@@ -56,6 +56,7 @@
 #  include "x11drv.h"
 #endif
 #include "parser.h"
+#include "symbols.h"
 #include "protos.h"
 
 
@@ -227,6 +228,9 @@ int main(int argc, char *argv[])
     /* default is POSIX */
     set_locale_num(FALSE);
     
+    /* the shapes of the symbols (a user preference, see symbols.c) */
+    load_symbol_map();
+
     /* load startup file */
     getparms("gracerc");
 

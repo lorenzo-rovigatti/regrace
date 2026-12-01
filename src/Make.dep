@@ -1,9 +1,9 @@
 # Generated automatically by `make depend'
-main$(O) : main.c globals.h defines.h graphs.h draw.h utils.h files.h \
+main$(O) : main.c globals.h defines.h graphs.h draw.h utils.h files.h symbols.h \
   ssdata.h graphutils.h plotone.h device.h t1fonts.h devlist.h x11drv.h \
   parser.h protos.h missing.h noxprotos.h xprotos.h
 plotone$(O) : plotone.c globals.h defines.h graphs.h draw.h utils.h files.h \
-  device.h t1fonts.h plotone.h protos.h missing.h noxprotos.h xprotos.h
+  device.h t1fonts.h plotone.h symbols.h protos.h missing.h noxprotos.h xprotos.h
 files$(O) : files.c globals.h defines.h graphs.h draw.h utils.h files.h \
   ssdata.h graphutils.h parser.h protos.h missing.h noxprotos.h xprotos.h
 ssdata$(O) : ssdata.c defines.h globals.h graphs.h draw.h utils.h \
@@ -141,3 +141,5 @@ pars$(O) : pars.c defines.h globals.h graphs.h draw.h ../cephes/cephes.h \
   device.h t1fonts.h utils.h files.h graphutils.h plotone.h dlmodule.h \
   ssdata.h protos.h missing.h noxprotos.h xprotos.h parser.h mathstuff.h
 buildinfo$(O) : buildinfo.c
+symbols$(O) : symbols.c defines.h utils.h symbols.h protos.h missing.h \
+  noxprotos.h xprotos.h
