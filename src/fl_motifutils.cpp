@@ -3716,10 +3716,12 @@ void fl_install_help_keys(void)
 struct FSBData {
     FSBStructure *fsb;
     GW *filter;         /* text: directory + pattern */
-    GW *browser;
+    Fl_File_Browser *dirs;
+    Fl_File_Browser *files;
     GW *selection;      /* text */
     std::string dir;
     std::string pattern;
+    bool show_hidden;
     FSB_CBProc cbproc;
     void *anydata;
 };
@@ -3741,23 +3743,49 @@ static const struct {
     {"Save fit parameter file", "*.fit"}
 };
 
+/* hidden entries are dropped unless asked for; "./" is always dropped */
+static bool fsb_skip_entry(FSBData *d, const char *t)
+{
+    if (t == NULL || t[0] != '.') {
+        return false;
+    }
+    if (strcmp(t, "./") == 0) {
+        return true;
+    }
+    if (strcmp(t, "../") == 0) {
+        return false;
+    }
+    return !d->show_hidden;
+}
+
 static void fsb_reload(FSBData *d)
 {
-    Fl_File_Browser *b = (Fl_File_Browser *) d->browser->w;
     std::string f;
+    int i;
 
     if (d->dir.empty() || d->dir[d->dir.size() - 1] != '/') {
         d->dir += '/';
     }
-    b->filter(d->pattern.empty() ? "*" : d->pattern.c_str());
-    b->load(d->dir.c_str());
-    /* don't show "./" and hidden files (as the Motif FSB) */
-    for (int i = b->size(); i >= 1; i--) {
-        const char *t = b->text(i);
-        if (t && t[0] == '.' && strcmp(t, "../") != 0) {
-            b->remove(i);
+
+    /* directories (as in Motif, the filter does not apply to them) */
+    d->dirs->load(d->dir.c_str());
+    for (i = d->dirs->size(); i >= 1; i--) {
+        if (fsb_skip_entry(d, d->dirs->text(i))) {
+            d->dirs->remove(i);
         }
     }
+
+    /* files matching the filter, without the directories */
+    d->files->filter(d->pattern.empty() ? "*" : d->pattern.c_str());
+    d->files->load(d->dir.c_str());
+    for (i = d->files->size(); i >= 1; i--) {
+        const char *t = d->files->text(i);
+        size_t len = t ? strlen(t) : 0;
+        if (len == 0 || t[len - 1] == '/' || fsb_skip_entry(d, t)) {
+            d->files->remove(i);
+        }
+    }
+
     f = d->dir + (d->pattern.empty() ? "*" : d->pattern);
     xv_setstr(d->filter, (char *) f.c_str());
 }
@@ -3805,7 +3833,28 @@ static void fsb_ok_cb(void *data)
     unset_wait_cursor();
 }
 
-static void fsb_browser_cb(Fl_Widget *w, void *data)
+static void fsb_reload_later(void *data)
+{
+    fsb_reload((FSBData *) data);
+}
+
+/* the directory a line of the directory list stands for */
+static std::string fsb_dir_path(FSBData *d, const char *t)
+{
+    if (strcmp(t, "../") == 0) {
+        std::string dir = d->dir;
+        if (dir.size() > 1) {
+            size_t p = dir.rfind('/', dir.size() - 2);
+            if (p != std::string::npos) {
+                dir = dir.substr(0, p + 1);
+            }
+        }
+        return dir;
+    }
+    return d->dir + t;
+}
+
+static void fsb_dirs_cb(Fl_Widget *w, void *data)
 {
     FSBData *d = (FSBData *) data;
     Fl_File_Browser *b = (Fl_File_Browser *) w;
@@ -3816,29 +3865,43 @@ static void fsb_browser_cb(Fl_Widget *w, void *data)
     if (line <= 0 || (t = b->text(line)) == NULL) {
         return;
     }
-    if (strcmp(t, "../") == 0) {
-        /* go up */
-        std::string dir = d->dir;
-        if (dir.size() > 1) {
-            size_t p = dir.rfind('/', dir.size() - 2);
-            if (p != std::string::npos) {
-                dir = dir.substr(0, p + 1);
-            }
-        }
-        path = dir;
+    path = fsb_dir_path(d, t);
+    if (Fl::event_clicks() > 0) {
+        /* double click: enter the directory */
+        Fl::event_clicks(0);
+        d->dir = path;
+        Fl::add_timeout(0.0, fsb_reload_later, d);
     } else {
-        path = d->dir + t;
+        /* single click: show it in the filter, as the Motif FSB */
+        std::string f = path + (d->pattern.empty() ? "*" : d->pattern);
+        xv_setstr(d->filter, (char *) f.c_str());
     }
+}
+
+static void fsb_files_cb(Fl_Widget *w, void *data)
+{
+    FSBData *d = (FSBData *) data;
+    Fl_File_Browser *b = (Fl_File_Browser *) w;
+    int line = b->value();
+    const char *t;
+    std::string path;
+
+    if (line <= 0 || (t = b->text(line)) == NULL) {
+        return;
+    }
+    path = d->dir + t;
     xv_setstr(d->selection, (char *) path.c_str());
     if (Fl::event_clicks() > 0) {
         Fl::event_clicks(0);
-        if (fl_filename_isdir(path.c_str())) {
-            d->dir = path;
-            Fl::add_timeout(0.0, [](void *p) { fsb_reload((FSBData *) p); }, d);
-        } else {
-            fsb_ok_cb(d);
-        }
+        fsb_ok_cb(d);
     }
+}
+
+static void fsb_hidden_cb(int onoff, void *data)
+{
+    FSBData *d = (FSBData *) data;
+    d->show_hidden = onoff ? true:false;
+    fsb_reload(d);
 }
 
 static void fsb_browse_cb(void *data)
@@ -3924,6 +3987,7 @@ FSBStructure *CreateFileSelectionBox(Widget parent, char *s)
     d->anydata = NULL;
     d->dir = get_workingdir();
     d->pattern = "*";
+    d->show_hidden = false;
     for (i = 0; i < sizeof(fsb_patterns)/sizeof(fsb_patterns[0]); i++) {
         if (strcmp(s, fsb_patterns[i].title) == 0) {
             d->pattern = fsb_patterns[i].pattern;
@@ -3941,17 +4005,32 @@ FSBStructure *CreateFileSelectionBox(Widget parent, char *s)
     d->filter->text_cbs.push_back(ButtonCB{fsb_filter_cb, d});
     AddDialogFormChild(form, rc);
 
-    begin_in(form);
-    fb = new Fl_File_Browser(0, 0, 10, 10);
-    end_in();
-    fb->type(FL_HOLD_BROWSER);
-    fb->filetype(Fl_File_Browser::FILES);
-    fb->iconsize((uchar) (FL_NORMAL_SIZE + 2));
-    b = new_leaf(form, LT_FILEBROWSER, fb);
-    fb->callback(fsb_browser_cb, d);
-    fb->when(FL_WHEN_CHANGED | FL_WHEN_NOT_CHANGED);
-    d->browser = b;
-    AddDialogFormChild(form, b);
+    /* directories and files side by side, as in the Motif FSB */
+    rc = (GW *) CreateHContainer(form);
+    for (i = 0; i < 2; i++) {
+        GW *vb = (GW *) CreateVContainer(rc);
+        CreateLabel(vb, (char *) (i == 0 ? "Directories" : "Files"));
+        begin_in(vb);
+        fb = new Fl_File_Browser(0, 0, 10, 10);
+        end_in();
+        fb->type(FL_HOLD_BROWSER);
+        fb->filetype(i == 0 ? Fl_File_Browser::DIRECTORIES :
+                              Fl_File_Browser::FILES);
+        fb->iconsize((uchar) (FL_NORMAL_SIZE + 2));
+        b = new_leaf(vb, LT_CUSTOM, fb);
+        b->custom_w = (i == 0) ? 200 : 260;
+        b->custom_h = 12*text_h();
+        b->custom_hexp = true;
+        b->custom_vexp = true;
+        fb->callback(i == 0 ? fsb_dirs_cb : fsb_files_cb, d);
+        fb->when(FL_WHEN_CHANGED | FL_WHEN_NOT_CHANGED);
+        if (i == 0) {
+            d->dirs = fb;
+        } else {
+            d->files = fb;
+        }
+    }
+    AddDialogFormChild(form, rc);
 
     rc = (GW *) CreateHContainer(form);
     CreateLabel(rc, (char *) "Selection:");
@@ -3962,6 +4041,8 @@ FSBStructure *CreateFileSelectionBox(Widget parent, char *s)
     /* the work area (user additions go here) */
     retval->rc = CreateVContainer(form);
     retval->rc->form_bottom = true;
+    button = CreateToggleButton(retval->rc, (char *) "Show hidden files");
+    AddToggleButtonCB(button, fsb_hidden_cb, d);
     rc = (GW *) CreateHContainer(retval->rc);
     opt = CreateOptionChoice(rc, (char *) "Chdir to:", 1, 3, fsb_items);
     AddOptionChoiceCB(opt, fsb_cd_cb, d);
