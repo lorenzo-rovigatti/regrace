@@ -1028,7 +1028,7 @@ static void show_shell(GW *s)
         layout_shell(s, true);
         s->shown_once = true;
     }
-    ((Fl_Window *) s->w)->show();
+    fl_show_dialog((Fl_Window *) s->w);
 }
 
 static void hide_shell(GW *s)
