@@ -64,8 +64,12 @@ Extras of the FLTK GUI:
   plot keeps its full device resolution.
 * **View → GUI appearance...**: widget style (Classic, GTK+, Gleam,
   Oxy, Plastic), colours (Light, Grace/Motif colours, Dark), GUI font
-  (any font known to fontconfig), and whether to remember the GUI size.
-  Settings are stored in `~/.config/grace/xmgrace.prefs`.
+  (any font known to fontconfig), whether to remember the GUI size, and
+  whether dialogs are independent windows. By default, as in Motif
+  Grace, dialogs stay above the main window and have no task bar entry
+  of their own; as independent windows they get their own entries and
+  can go below the main window. Settings are stored in
+  `~/.config/grace/xmgrace.prefs`.
 * The file selection boxes keep the Motif layout (filter, file list,
   selection, the dialog's own options) and add a **Browse...** button
   opening the desktop's file chooser (GTK's when available, FLTK's own

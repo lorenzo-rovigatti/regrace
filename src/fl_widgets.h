@@ -42,4 +42,8 @@ void fl_set_text_changed_cb(Widget w, void (*cb)(void *), void *data);
 /* apply the GUI look (scheme, colors, font, scale) from preferences */
 void fl_apply_gui_prefs(void);
 
+/* show or raise a dialog window, transient for the main window unless
+   the user prefers independent dialogs (fl_dialogs.cpp) */
+void fl_show_dialog(Fl_Window *w);
+
 #endif /* __FL_WIDGETS_H_ */

@@ -93,7 +93,7 @@ static void hide_window_cb(Fl_Widget *, void *data)
 
 static void raise_window(Fl_Window *w)
 {
-    w->show();
+    fl_show_dialog(w);
 }
 
 static void help_button_cb(Fl_Widget *, void *data)
@@ -680,6 +680,7 @@ struct GuiPrefs {
     char palette[32];
     char font[256];
     double scale;
+    int independent_dialogs;    /* not transient for the main window */
 };
 
 static GuiPrefs gui_prefs;
@@ -690,6 +691,7 @@ static void load_gui_prefs(void)
     strcpy(gui_prefs.palette, "light");
     gui_prefs.font[0] = '\0';
     gui_prefs.scale = 0.0;
+    gui_prefs.independent_dialogs = 0;
     
     Fl_Preferences p(Fl_Preferences::USER_L, PREFS_VENDOR, PREFS_APP);
     if (!p.groupExists("gui")) {
@@ -701,6 +703,7 @@ static void load_gui_prefs(void)
     g.get("palette", gui_prefs.palette, "light", sizeof(gui_prefs.palette));
     g.get("font", gui_prefs.font, "", sizeof(gui_prefs.font));
     g.get("scale", gui_prefs.scale, 0.0);
+    g.get("independent_dialogs", gui_prefs.independent_dialogs, 0);
 }
 
 static void save_gui_prefs(void)
@@ -711,6 +714,7 @@ static void save_gui_prefs(void)
     g.set("palette", gui_prefs.palette);
     g.set("font", gui_prefs.font);
     g.set("scale", gui_prefs.scale);
+    g.set("independent_dialogs", gui_prefs.independent_dialogs);
     p.flush();
 }
 
@@ -789,11 +793,38 @@ void fl_apply_gui_prefs(void)
     Fl::option(Fl::OPTION_SHOW_SCALING, false);
 }
 
+/*
+ * Show (or raise) a dialog. As the Motif dialog shells, by default it is
+ * transient for the main window: it stays above it and has no entry of
+ * its own in the task bar. With the "independent dialogs" preference it
+ * is an ordinary top-level window instead. The choice is made when the
+ * window is mapped, i.e. the next time a closed dialog is opened.
+ */
+void fl_show_dialog(Fl_Window *w)
+{
+    Fl_Window *mw = fl_main_window();
+
+    if (w == NULL) {
+        return;
+    }
+    if (!w->shown()) {
+        w->clear_modal_states();
+        if (!gui_prefs.independent_dialogs && mw != NULL && w != mw &&
+            mw->shown() && mw->visible()) {
+            w->set_non_modal();
+            /* FLTK makes a non-modal window transient for the most
+               recently shown one: make that the main window */
+            Fl::first_window(mw);
+        }
+    }
+    w->show();
+}
+
 static Fl_Double_Window *gprefs_win = NULL;
 static Fl_Choice *gprefs_scheme, *gprefs_palette;
 static Fl_Hold_Browser *gprefs_font;
 static Fl_Box *gprefs_scale_lab;
-static Fl_Check_Button *gprefs_keep_scale;
+static Fl_Check_Button *gprefs_keep_scale, *gprefs_indep_dialogs;
 
 static void gprefs_update_scale_label(void)
 {
@@ -825,6 +856,7 @@ static void gprefs_apply_cb(Fl_Widget *, void *)
     } else {
         gui_prefs.scale = 0.0;
     }
+    gui_prefs.independent_dialogs = gprefs_indep_dialogs->value() ? 1:0;
 
     Fl::scheme(gui_prefs.scheme);
     apply_palette(gui_prefs.palette);
@@ -847,7 +879,7 @@ extern "C" void create_gui_prefs_frame(void *data)
     load_gui_prefs();
 
     if (gprefs_win == NULL) {
-        int W = 420, H = 440, nfonts;
+        int W = 420, H = 472, nfonts;
         Fl_Flex *col, *row;
         Fl_Box *lab;
 
@@ -910,6 +942,14 @@ extern "C" void create_gui_prefs_frame(void *data)
         row->end();
         col->fixed(row, DLG_ROW);
 
+        gprefs_indep_dialogs = new Fl_Check_Button(0, 0, W, DLG_ROW,
+            "Dialogs as independent windows");
+        gprefs_indep_dialogs->tooltip(
+            "Dialogs get their own task bar entries and can go below the "
+            "main window.\nOtherwise they stay above it, as in Motif Grace.\n"
+            "Takes effect when a dialog is next opened.");
+        col->fixed(gprefs_indep_dialogs, DLG_ROW);
+
         row = new Fl_Flex(0, 0, W, DLG_ROW, Fl_Flex::HORIZONTAL);
         row->gap(4);
         new Fl_Box(0, 0, 10, DLG_ROW);
@@ -948,6 +988,7 @@ extern "C" void create_gui_prefs_frame(void *data)
         }
     }
     gprefs_keep_scale->value(gui_prefs.scale > 0.0);
+    gprefs_indep_dialogs->value(gui_prefs.independent_dialogs ? 1:0);
     gprefs_update_scale_label();
 
     raise_window(gprefs_win);
