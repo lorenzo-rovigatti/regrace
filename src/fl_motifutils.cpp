@@ -2373,10 +2373,12 @@ int GetChoice(Widget *w)
 class GBrowser : public Fl_Browser {
 public:
     GW *gw;
-    GBrowser() : Fl_Browser(0, 0, 10, 10), gw(NULL) {
+    GBrowser() : Fl_Browser(0, 0, 10, 10), gw(NULL), eat_release(false) {
         format_char(0);
     }
     int handle(int event);
+private:
+    bool eat_release;
 };
 
 static void list_selection(GW *g, std::vector<int> &pos)
@@ -2411,7 +2413,7 @@ static void call_list_cbs(GW *g)
 static void list_select_all(GW *g, int how)
 {
     Fl_Browser *b = (Fl_Browser *) g->w;
-    if (b->type() != FL_MULTI_BROWSER) {
+    if (b->type() != FL_MULTI_BROWSER && how != 1) {
         fl_beep();
         return;
     }
@@ -2438,6 +2440,30 @@ int GBrowser::handle(int event)
             gw->popup_proc(gw);
             return 1;
         }
+    }
+    /* as with Motif's XmSINGLE_SELECT, clicking on the selected item of a
+       single-selection list unselects it (e.g., unselecting the graph
+       empties the set list of a graph/set selector) */
+    if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE &&
+        type() == FL_HOLD_BROWSER && Fl::event_clicks() == 0 && gw &&
+        Fl::event_inside(this)) {
+        void *item = find_item(Fl::event_y());
+        if (item && item_selected(item)) {
+            if (Fl::visible_focus()) {
+                take_focus();
+            }
+            deselect();
+            call_list_cbs(gw);
+            eat_release = true;
+            return 1;
+        }
+    }
+    if (event == FL_RELEASE && eat_release) {
+        eat_release = false;
+        return 1;
+    }
+    if (event == FL_DRAG && eat_release) {
+        return 1;
     }
     if (event == FL_KEYBOARD && Fl::event_state(FL_CTRL) && gw) {
         switch (Fl::event_key()) {
