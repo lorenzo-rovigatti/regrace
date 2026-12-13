@@ -464,11 +464,28 @@ extern "C" int register_x11_drv(void)
     }
 #endif
 
-    /* the physical resolution of the screen, i.e. in device pixels */
-    Fl::screen_dpi(hdpi, vdpi, 0);
-    hdpi *= Fl::screen_scale(0);
-    if (hdpi > 0) {
-        dev_x11.pg.dpi = rint(hdpi);
+#if defined(FLTK_USE_X11) && FLTK_USE_X11
+    /*
+     * as in xmgrace, take the resolution reported by the core X protocol
+     * (usually 96 dpi), not the panel's physical one that FLTK gets from
+     * XRandR: the latter makes the page as large as on paper, too large
+     * for a laptop screen. It is in device pixels already, so it must not
+     * be multiplied by the GUI scale either.
+     */
+    if (fl_display) {
+        int mm = DisplayWidthMM(fl_display, fl_screen);
+        if (mm > 0) {
+            dev_x11.pg.dpi = rint(MM_PER_INCH*DisplayWidth(fl_display, fl_screen)/mm);
+        }
+    } else
+#endif
+    {
+        /* the physical resolution of the screen, i.e. in device pixels */
+        Fl::screen_dpi(hdpi, vdpi, 0);
+        hdpi *= Fl::screen_scale(0);
+        if (hdpi > 0) {
+            dev_x11.pg.dpi = rint(hdpi);
+        }
     }
 
     return register_device(dev_x11);

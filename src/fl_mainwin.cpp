@@ -599,6 +599,141 @@ static int zoom_event_handler(int event)
     return 0;
 }
 
+/* ------------------------------------------------------------------ */
+/* plot zoom: how large the page looks on the screen, not its size */
+
+#define PLOT_ZOOM_MIN  0.25
+#define PLOT_ZOOM_MAX  8.0
+#define PLOT_ZOOM_STEP 1.2
+
+static void restore_footer_cb(void *)
+{
+    set_left_footer(NULL);
+}
+
+static void set_plot_zoom(double z, int save)
+{
+    Fl_Scroll *scroll = dynamic_cast<Fl_Scroll *>(drawing_window);
+    Fl_Widget *canvas = fl_canvas_widget();
+    double cx = 0.5, cy = 0.5;
+
+    if (get_pagelayout() != PAGE_FIXED) {
+        /* the page follows the window: nothing to zoom */
+        return;
+    }
+    z = MAX2(PLOT_ZOOM_MIN, MIN2(PLOT_ZOOM_MAX, z));
+    if (fabs(z - 1.0) < 1e-3) {
+        z = 1.0;
+    }
+
+    /* keep the point at the middle of the view where it is */
+    if (scroll && canvas && canvas->w() > 0 && canvas->h() > 0) {
+        cx = (scroll->xposition() + 0.5*scroll->w())/canvas->w();
+        cy = (scroll->yposition() + 0.5*scroll->h())/canvas->h();
+    }
+
+    set_screen_zoom(z);
+    if (save) {
+        fl_save_plot_zoom(z);
+    }
+
+    if (inwin) {
+        unsigned int w, h;
+        char buf[64];
+
+        sync_canvas_size(&w, &h, FALSE);
+        if (scroll && canvas) {
+            int X = (int) lround(cx*canvas->w() - 0.5*scroll->w());
+            int Y = (int) lround(cy*canvas->h() - 0.5*scroll->h());
+            X = MAX2(0, MIN2(X, canvas->w() - scroll->w() + 4));
+            Y = MAX2(0, MIN2(Y, canvas->h() - scroll->h() + 4));
+            scroll->scroll_to(X, Y);
+        }
+        drawgraph();
+        sprintf(buf, "Plot zoom: %d%%", (int) lround(z*100));
+        set_left_footer(buf);
+        Fl::remove_timeout(restore_footer_cb);
+        Fl::add_timeout(2.0, restore_footer_cb);
+    }
+}
+
+static void plot_zoom_proc(void *data)
+{
+    int dir = (int) (long) data;
+    double z = get_screen_zoom();
+
+    if (dir > 0) {
+        z *= PLOT_ZOOM_STEP;
+    } else if (dir < 0) {
+        z /= PLOT_ZOOM_STEP;
+    } else {
+        z = 1.0;
+    }
+    set_plot_zoom(z, TRUE);
+}
+
+/*
+ * +, - and 0 (also on the keypad) zoom the plot, while the main window
+ * has the keyboard: elsewhere they may be typed in a text field.
+ */
+static int plot_zoom_key_handler(int event)
+{
+    int key = Fl::event_key();
+    const char *text = Fl::event_text();
+    Fl_Widget *f = Fl::focus();
+    long dir;
+
+    if (event != FL_SHORTCUT ||
+        Fl::event_state(FL_CTRL | FL_ALT | FL_META) || Fl::grab()) {
+        return 0;
+    }
+    if (f ? f->top_window() != main_win : Fl::first_window() != main_win) {
+        return 0;
+    }
+    if (key == FL_KP + '+' || (text && text[0] == '+' && text[1] == '\0')) {
+        dir = 1;
+    } else if (key == FL_KP + '-' ||
+               (text && text[0] == '-' && text[1] == '\0')) {
+        dir = -1;
+    } else if (key == FL_KP + '0' ||
+               (text && text[0] == '0' && text[1] == '\0')) {
+        dir = 0;
+    } else {
+        return 0;
+    }
+    plot_zoom_proc((void *) dir);
+    return 1;
+}
+
+/*
+ * Ctrl +, Ctrl - and Ctrl 0. FLTK's own handler of these keys is turned
+ * off (see initialize_gui()) because it ignores them while a window is
+ * maximized, as the main window often is on a laptop.
+ */
+static int zoom_key_handler(int event)
+{
+    int key = Fl::event_key();
+    const char *text = Fl::event_text();
+    long dir;
+
+    if (event != FL_SHORTCUT || !Fl::event_state(FL_CTRL) ||
+        Fl::event_state(FL_ALT | FL_META) || Fl::grab()) {
+        return 0;
+    }
+    if (key == '+' || key == '=' || key == FL_KP + '+' ||
+        (text && text[0] == '+')) {
+        dir = 1;
+    } else if (key == '-' || key == FL_KP + '-') {
+        dir = -1;
+    } else if (key == '0' || key == FL_KP + '0') {
+        dir = 0;
+    } else {
+        return 0;
+    }
+    gui_zoom_proc((void *) dir);
+    return 1;
+}
+
 /*
  * Undo/redo from any window: FLTK offers a shortcut nobody used only to
  * the window under the mouse, so the menu bar does not see Ctrl+Z typed
@@ -783,6 +918,12 @@ static Fl_Menu_Bar *CreateMainMenuBar(int W)
     m.separator();
 
     /* new in the FLTK GUI */
+    m.button("Zoom plot in (+)", 'i', plot_zoom_proc, (void *) 1);
+    m.button("Zoom plot out (-)", 'o', plot_zoom_proc, (void *) -1);
+    m.button("Plot at 100% (0)", '1', plot_zoom_proc, (void *) 0);
+
+    m.separator();
+
     m.button("Larger GUI (Ctrl +)", 'L', gui_zoom_proc, (void *) 1);
     m.button("Smaller GUI (Ctrl -)", 'm', gui_zoom_proc, (void *) -1);
     m.button("Normal GUI size (Ctrl 0)", 'N', gui_zoom_proc, (void *) 0);
@@ -1044,6 +1185,8 @@ extern "C" int initialize_gui(int *argc, char **argv)
         fl_x11_use_display(d);
     }
 #endif
+    /* zoom_key_handler() handles Ctrl +/-/0 instead */
+    Fl::keyboard_screen_scaling(0);
     fl_open_display();
     display_open = true;
 
@@ -1205,7 +1348,9 @@ extern "C" void startup_gui(void)
 
     Fl::add_handler(zoom_event_handler);
     Fl::add_handler(undo_key_handler);
-    
+    Fl::add_handler(zoom_key_handler);
+    Fl::add_handler(plot_zoom_key_handler);
+
     fl_register_app_shell(main_win);
     fl_install_help_keys();
     init_option_menus();
@@ -1213,6 +1358,7 @@ extern "C" void startup_gui(void)
 
     if (get_pagelayout() == PAGE_FIXED) {
         unsigned int w, h;
+        set_plot_zoom(fl_saved_plot_zoom(), FALSE);
         sync_canvas_size(&w, &h, FALSE);
     }
 
@@ -1266,8 +1412,9 @@ extern "C" void sync_canvas_size(unsigned int *w, unsigned int *h, int inv)
         canvas_get_pixel_size(w, h);
         set_page_dimensions((int) (*w*72.0/pg.dpi), (int) (*h*72.0/pg.dpi), TRUE);
     } else {
-        *w = pg.width;
-        *h = pg.height;
+        /* the page as large as the screen zoom shows it */
+        *w = (unsigned int) lround(pg.width*get_screen_zoom());
+        *h = (unsigned int) lround(pg.height*get_screen_zoom());
         canvas_set_pixel_size(*w, *h);
     }
 }

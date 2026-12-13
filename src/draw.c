@@ -1923,7 +1923,7 @@ int points_overlap(VPoint vp1, VPoint vp2)
 {
     double delta;
     
-    delta = 1.0/MIN2(page_width, page_height);
+    delta = 1.0/(MIN2(page_width, page_height)*device_zoom());
     if (fabs(vp2.x - vp1.x) < delta || fabs(vp2.y - vp1.y) < delta) {
         return TRUE;
     } else {

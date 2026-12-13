@@ -290,6 +290,34 @@ void get_page_viewport(double *vx, double *vy)
     }
 }
 
+/*
+ * Magnification of the plot on the screen (the terminal device) only:
+ * the page keeps its size, the canvas shows it zoom times larger.
+ */
+static double screen_zoom = 1.0;
+
+void set_screen_zoom(double zoom)
+{
+    if (zoom > 0.0) {
+        screen_zoom = zoom;
+    }
+}
+
+double get_screen_zoom(void)
+{
+    return screen_zoom;
+}
+
+/* the zoom of the current device: 1 but on the screen */
+double device_zoom(void)
+{
+    if (device_table[curdevice].type == DEVICE_TERM) {
+        return screen_zoom;
+    } else {
+        return 1.0;
+    }
+}
+
 int terminal_device(void)
 {
     if (device_table[curdevice].type == DEVICE_TERM) {

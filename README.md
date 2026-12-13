@@ -59,9 +59,21 @@ are Grace's own code.
 
 Extras of the FLTK GUI:
 
-* **GUI size**: Ctrl+`+` / Ctrl+`-` / Ctrl+`0`, or View → Larger /
-  Smaller / Normal GUI size. Fonts, buttons and dialogs are scaled; the
-  plot keeps its full device resolution.
+* **GUI size**: Ctrl+`+` / Ctrl+`-` / Ctrl+`0` (back to 100%), or
+  View → Larger / Smaller / Normal GUI size, also while the window is
+  maximized. Fonts, buttons and dialogs are scaled; the plot keeps its
+  full device resolution.
+* **Plot zoom**: `+` / `-` / `0` (also on the keypad) while the main
+  window has the keyboard, or View → Zoom plot in / Zoom plot out /
+  Plot at 100%. Only the on-screen view is magnified: the page keeps
+  its size, so saved projects, printouts and exports do not change.
+  The zoom is remembered across sessions (`plot_zoom` in the
+  preferences file below). In the free page layout (`-free`) the page
+  follows the window, so there is nothing to zoom.
+* At 100% the page is shown at the resolution the X server reports
+  (usually 96 dpi), as in Motif Grace, rather than at the panel's
+  physical one, which made a letter-sized page larger than a laptop
+  screen.
 * **View → GUI appearance...**: widget style (Classic, GTK+, Gleam,
   Oxy, Plastic), colours (Light, Grace/Motif colours, Dark), GUI font
   (any font known to fontconfig), whether to remember the GUI size, and

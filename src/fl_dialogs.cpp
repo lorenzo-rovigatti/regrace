@@ -718,6 +718,26 @@ static void save_gui_prefs(void)
     p.flush();
 }
 
+/* the plot zoom is saved as soon as it changes */
+double fl_saved_plot_zoom(void)
+{
+    double z = 1.0;
+    Fl_Preferences p(Fl_Preferences::USER_L, PREFS_VENDOR, PREFS_APP);
+    if (p.groupExists("gui")) {
+        Fl_Preferences g(p, "gui");
+        g.get("plot_zoom", z, 1.0);
+    }
+    return (z > 0.0) ? z:1.0;
+}
+
+void fl_save_plot_zoom(double zoom)
+{
+    Fl_Preferences p(Fl_Preferences::USER_L, PREFS_VENDOR, PREFS_APP);
+    Fl_Preferences g(p, "gui");
+    g.set("plot_zoom", zoom);
+    p.flush();
+}
+
 static void apply_palette(const char *name)
 {
     if (strcmp(name, "dark") == 0) {

@@ -41,6 +41,8 @@ void fl_set_text_changed_cb(Widget w, void (*cb)(void *), void *data);
 
 /* apply the GUI look (scheme, colors, font, scale) from preferences */
 void fl_apply_gui_prefs(void);
+double fl_saved_plot_zoom(void);
+void fl_save_plot_zoom(double zoom);
 
 /* show or raise a dialog window, transient for the main window unless
    the user prefers independent dialogs (fl_dialogs.cpp) */
