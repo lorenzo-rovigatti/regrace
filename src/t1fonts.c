@@ -1039,7 +1039,7 @@ void WriteString(VPoint vp, int rot, int just, char *theString)
     page_ipv = MIN2(page_width_in, page_height_in);
 
     /* dots per 1 unit of viewport */
-    page_dpv = page_ipv*page_dpi;
+    page_dpv = page_ipv*page_dpi*device_zoom();
 
     hjust = just & 03;
     switch (hjust) {

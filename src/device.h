@@ -140,6 +140,10 @@ void get_page_viewport(double *vx, double *vy);
 
 int terminal_device(void);
 
+void set_screen_zoom(double zoom);
+double get_screen_zoom(void);
+double device_zoom(void);
+
 PageFormat get_page_format(int device);
 
 /* some useful macros */
