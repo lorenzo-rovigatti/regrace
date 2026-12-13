@@ -600,6 +600,35 @@ static int zoom_event_handler(int event)
 }
 
 /*
+ * Ctrl +, Ctrl - and Ctrl 0. FLTK's own handler of these keys is turned
+ * off (see initialize_gui()) because it ignores them while a window is
+ * maximized, as the main window often is on a laptop.
+ */
+static int zoom_key_handler(int event)
+{
+    int key = Fl::event_key();
+    const char *text = Fl::event_text();
+    long dir;
+
+    if (event != FL_SHORTCUT || !Fl::event_state(FL_CTRL) ||
+        Fl::event_state(FL_ALT | FL_META) || Fl::grab()) {
+        return 0;
+    }
+    if (key == '+' || key == '=' || key == FL_KP + '+' ||
+        (text && text[0] == '+')) {
+        dir = 1;
+    } else if (key == '-' || key == FL_KP + '-') {
+        dir = -1;
+    } else if (key == '0' || key == FL_KP + '0') {
+        dir = 0;
+    } else {
+        return 0;
+    }
+    gui_zoom_proc((void *) dir);
+    return 1;
+}
+
+/*
  * Undo/redo from any window: FLTK offers a shortcut nobody used only to
  * the window under the mouse, so the menu bar does not see Ctrl+Z typed
  * in a dialog (text fields handle it themselves before this). Ctrl+Y is
@@ -1044,6 +1073,8 @@ extern "C" int initialize_gui(int *argc, char **argv)
         fl_x11_use_display(d);
     }
 #endif
+    /* zoom_key_handler() handles Ctrl +/-/0 instead */
+    Fl::keyboard_screen_scaling(0);
     fl_open_display();
     display_open = true;
 
@@ -1205,7 +1236,8 @@ extern "C" void startup_gui(void)
 
     Fl::add_handler(zoom_event_handler);
     Fl::add_handler(undo_key_handler);
-    
+    Fl::add_handler(zoom_key_handler);
+
     fl_register_app_shell(main_win);
     fl_install_help_keys();
     init_option_menus();
