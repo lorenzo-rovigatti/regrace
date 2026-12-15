@@ -10,6 +10,7 @@
 /autom4te.cache/
 
 # build products
+/ReGrace.app/
 /src/xmgrace
 /src/grace
 /src/gracebat

@@ -1,0 +1,44 @@
+#!/bin/sh
+# Build a Finder launcher for an existing xmgrace binary.
+set -eu
+exe=${1:-src/xmgrace}
+app=ReGrace.app
+[ -f "$exe" ] && [ -x "$exe" ] || { echo "Not executable: $exe" >&2; exit 1; }
+[ ! -e "$app" ] && [ ! -L "$app" ] || { echo "Already exists: $app" >&2; exit 1; }
+case $exe in /*) ;; *) exe=$PWD/$exe ;; esac
+
+osacompile -o "$app" <<'EOF'
+use framework "Foundation"
+
+on run
+    launchGrace({})
+end run
+
+on open projects
+    repeat with project in projects
+        launchGrace({POSIX path of project})
+    end repeat
+end open
+
+on launchGrace(args)
+    set exe to current application's NSBundle's mainBundle()'s objectForInfoDictionaryKey:"XmgracePath"
+    set url to current application's NSURL's fileURLWithPath:exe
+    set {task, err} to current application's NSTask's launchedTaskWithExecutableURL:url ¬
+        arguments:args |error|:(reference) terminationHandler:(missing value)
+    if task is missing value then error (err's localizedDescription() as text)
+end launchGrace
+EOF
+
+plist="$app/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string io.github.lorenzo-rovigatti.regrace "$plist"
+# Finder combines the app icon and the file extension on each document.
+if sips -s format icns "$(dirname "$0")/regrace.svg" --out "$app/Contents/Resources/ReGrace.icns" >/dev/null; then
+    plutil -remove CFBundleIconName "$plist" 2>/dev/null || true
+    plutil -replace CFBundleIconFile -string ReGrace "$plist"
+fi
+plutil -insert XmgracePath -string "$exe" "$plist"
+plutil -replace CFBundleDocumentTypes -json '[{
+    "CFBundleTypeName":"Grace project", "CFBundleTypeRole":"Editor",
+    "CFBundleTypeExtensions":["agr"]
+}]' "$plist"
+codesign --force --sign - "$app"

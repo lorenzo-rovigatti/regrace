@@ -291,6 +291,11 @@ With Homebrew's libpng and libjpeg (for PNG/JPEG export):
         --with-extra-ldpath="$(brew --prefix)/lib"
     make
 
+Run `scripts/macos-app` to create an optional `ReGrace.app` launcher.
+It uses `src/xmgrace` in place unless you pass another executable path.
+Drop `.agr` files on the app to open each separately. For double-clicks,
+choose ReGrace in Finder's **Get Info → Open with**, then **Change All**.
+
 The Motif GUI additionally needs the Motif, Xt, Xmu and Xpm development
 packages (`libmotif-dev libxmu-dev libxpm-dev libxt-dev`).
 
