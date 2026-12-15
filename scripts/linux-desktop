@@ -1,0 +1,70 @@
+#!/bin/bash
+# Optional per-user integration. Leave mimeapps.list to the desktop.
+set -eu
+die() { echo "$*" >&2; exit 1; }
+src=$(dirname -- "$(realpath -- "$0")")
+data=${XDG_DATA_HOME:-"$HOME/.local/share"}
+[[ $data = /* ]] || die "XDG_DATA_HOME must be absolute"
+receipt=regrace/desktop.sha256
+theme=icons/hicolor
+case ${1-}:$# in
+    install:1|install:2)
+        exe=${2:-src/xmgrace}
+        [[ -f $exe && -x $exe ]] || die "Not executable: $exe"
+        [[ $exe = /* ]] || exe=$PWD/$exe
+        case $exe in *['"$`\%=']*|*[[:cntrl:]]*) die "Unsupported executable path: $exe" ;; esac
+        command -v desktop-file-edit >/dev/null || die "Missing desktop-file-utils"
+        mkdir -p "$data/regrace" ;;
+    uninstall:1) [[ -f $data/$receipt ]] || exit 0 ;;
+    *) die "Usage: $0 install [path/to/xmgrace] | uninstall" ;;
+esac
+command -v update-mime-database >/dev/null || die "Missing shared-mime-info"
+command -v update-desktop-database >/dev/null || die "Missing desktop-file-utils"
+cd "$data"
+if [[ -e $receipt || -L $receipt ]]; then
+    [[ -f $receipt && ! -L $receipt ]] || die "Unexpected file: $data/$receipt"
+    grep -qx '# ReGrace desktop' "$receipt" || die "Invalid receipt: $data/$receipt"
+fi
+
+# Plan all changes before writing. Only change files matching our recorded hashes.
+declare -A files=()
+remove=()
+IFS=: read -ra dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+action=$1
+plan() {
+    local target=$1 asset=$2 lookup=${3-} wanted=$action dir
+    for dir in "${dirs[@]}"; do
+        if [[ $lookup && $dir = /* && -e $dir/$lookup ]]; then wanted=uninstall; fi
+    done
+    if [[ -f $target && ! -L $target && -f $receipt ]] &&
+       grep -Fxq "$(sha256sum "$target")" "$receipt"; then
+        if [[ $wanted = uninstall ]]; then remove+=("$target"); fi
+    elif [[ -e $target || -L $target || -e $lookup ]]; then
+        [[ $lookup || $action = uninstall ]] || die "Refusing to overwrite $data/$target"
+        return
+    fi
+    if [[ $wanted = install ]]; then
+        [[ -r $src/$asset ]] || die "Missing $src/$asset"
+        files[$target]=$asset
+    fi
+}
+doc=$theme/scalable/mimetypes/application-x-grace.svg
+plan applications/regrace.desktop regrace.desktop
+plan "$theme/scalable/apps/regrace.svg" regrace.svg
+plan mime/packages/regrace.xml agr.xml mime/application/x-grace.xml
+plan "$doc" agr.svg "$doc"
+
+for file in "${remove[@]}"; do rm -- "$file"; done
+if [[ $action = install ]]; then
+    for file in "${!files[@]}"; do install -Dm644 "$src/${files[$file]}" "$file"; done
+    desktop-file-edit --set-key=Exec --set-value="\"$exe\" %f" \
+        --remove-key=X-Desktop-File-Install-Version applications/regrace.desktop
+    { echo '# ReGrace desktop'; sha256sum "${!files[@]}"; } > "$receipt"
+else
+    rm -- "$receipt"
+fi
+if [[ -d mime/packages ]]; then update-mime-database "$data/mime"; fi
+if [[ -d applications ]]; then update-desktop-database "$data/applications"; fi
+if [[ -d $theme ]] && command -v gtk-update-icon-cache >/dev/null; then
+    gtk-update-icon-cache -tf "$data/$theme"
+fi

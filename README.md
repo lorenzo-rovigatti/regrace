@@ -282,6 +282,20 @@ zlib are optional (PNG/JPEG export). On Debian/Ubuntu:
 The bundled FLTK is configured automatically (X11 only, no OpenGL, no
 Wayland) and only `libfltk.a` is built; nothing of FLTK gets installed.
 
+For an optional Linux menu entry and double-click support for `.agr`
+files, install `desktop-file-utils` and `shared-mime-info` and run
+the following as your regular user after building.
+
+    scripts/linux-desktop install
+
+This uses `src/xmgrace` in place. To use an installed copy, pass its
+path, e.g. `scripts/linux-desktop install /usr/local/grace/bin/xmgrace`.
+The launcher and icons go under `$XDG_DATA_HOME` (usually
+`~/.local/share`). The desktop may choose ReGrace as the default.
+To switch back, choose another application for `.agr` files in your
+file manager (in Thunar, **Open With → Set Default Application**).
+Run `scripts/linux-desktop uninstall` to remove the desktop integration.
+
 On macOS the bundled FLTK uses Cocoa/Quartz and X11 is not needed.
 With Homebrew's libpng and libjpeg (for PNG/JPEG export):
 
@@ -290,6 +304,11 @@ With Homebrew's libpng and libjpeg (for PNG/JPEG export):
         --with-extra-incpath="$(brew --prefix)/include" \
         --with-extra-ldpath="$(brew --prefix)/lib"
     make
+
+Run `scripts/macos-app` to create an optional `ReGrace.app` launcher.
+It uses `src/xmgrace` in place unless you pass another executable path.
+Drop `.agr` files on the app to open each separately. For double-clicks,
+choose ReGrace in Finder's **Get Info → Open with**, then **Change All**.
 
 The Motif GUI additionally needs the Motif, Xt, Xmu and Xpm development
 packages (`libmotif-dev libxmu-dev libxpm-dev libxt-dev`).
@@ -338,6 +357,10 @@ symbol shape on each device, with the usual and with the new shapes.
 GitHub Actions (`.github/workflows/ci.yml`) builds with gcc and clang
 on Linux (x86-64 and arm64, FLTK, Motif and no GUI, with and without
 ASan/UBSan) and on macOS (Cocoa), and runs both tests.
+
+On Linux, `tests/linux-desktop.sh` checks installation and removal in
+a temporary directory. It needs the desktop tools listed above and
+runs without a display or a build.
 
 For automated tests, `GRACE_FLTK_OPEN="Plot/Axis properties...;Edit/Data sets..."`
 opens the given menu entries at startup; entries `cmd:...` run commands
