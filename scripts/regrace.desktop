@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ReGrace
+Comment=Edit Grace plots
+Exec=xmgrace %f
+Icon=regrace
+Terminal=false
+Categories=Science;DataVisualization;
+MimeType=application/x-grace;
